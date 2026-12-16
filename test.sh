@@ -7,15 +7,16 @@ H="tmux -L t-harness"
 trap '$H kill-server 2>/dev/null; tmux kill-server 2>/dev/null; rm -rf "$TMUX_TMPDIR"' EXIT
 tmux new -d -s alpha; tmux new -d -s beta
 $H new -d -s h -x 70 -y 12 "env -u TMUX TMUX_TMPDIR=$TMUX_TMPDIR TERM=xterm-256color $T; echo PICKER-EXITED; sleep 30"
-screen() { sleep 0.8; $H capture-pane -p -t h; }
-screen | grep -q "alpha" || { echo "FAIL: list"; exit 1; }
+# wait_for TEXT: poll the picker pane up to 10 s for TEXT
+wait_for() { for _ in $(seq 50); do $H capture-pane -p -t h | grep -qF "$1" && return 0; sleep 0.2; done; return 1; }
+wait_for "alpha" || { echo "FAIL: list"; exit 1; }
 $H send -t h Enter; $H send -t h BSpace BSpace BSpace BSpace BSpace; $H send -t h -l gamma; $H send -t h Enter
-screen | grep -q "renamed alpha → gamma" || { echo "FAIL: rename"; exit 1; }
-$H send -t h Right; sleep 1
+wait_for "renamed alpha → gamma" || { echo "FAIL: rename"; exit 1; }
+$H send -t h Right; sleep 2
 [ "$(tmux ls -F '#S #{session_attached}' | grep gamma)" = "gamma 1" ] || { echo "FAIL: enter"; exit 1; }
 $H send -t h -l "tmux detach-client"; $H send -t h Enter
-screen | grep -q "tmux sessions" || { echo "FAIL: picker returns after detach"; exit 1; }
-$H send -t h Left; screen | grep -q "tmux sessions" || { echo "FAIL: ← must not quit"; exit 1; }
+wait_for "tmux sessions" || { echo "FAIL: picker returns after detach"; exit 1; }
+$H send -t h Left; sleep 0.5; wait_for "tmux sessions" || { echo "FAIL: ← must not quit"; exit 1; }
 $H send -t h Escape
-screen | grep -q "PICKER-EXITED" || { echo "FAIL: quit"; exit 1; }
+wait_for "PICKER-EXITED" || { echo "FAIL: quit"; exit 1; }
 echo "all checks pass"
