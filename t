@@ -3,17 +3,27 @@
   Up/Down move      → enter session (on "+ new": create and enter)
   Enter rename inline (on "+ new": create)      Esc quit
 After you detach (or type `exit` inside tmux) the picker comes back."""
-import curses, os, subprocess
+import curses, os, subprocess, time
 
 LABEL = "#S#{?#{m:*claude*,#{pane_current_command}},:#{pane_title},}"  # same as VS Code tab
+REFRESH_MS = 1000  # live refresh: ~3 ms per tmux call, negligible
 BAD = set(":. ")  # tmux forbids ':' and '.'; no spaces keeps names easy to type
 
 def tmux(*a):
     return subprocess.run(["tmux", *a], capture_output=True, text=True)
 
 def sessions():
-    r = tmux("ls", "-F", f"#{{session_name}}\t{LABEL}\t#{{session_windows}}\t#{{session_attached}}")
+    """[name, label, windows, attached, last_activity_epoch] per session."""
+    r = tmux("ls", "-F", "\t".join(["#{session_name}", LABEL, "#{session_windows}",
+                                    "#{session_attached}", "#{session_activity}"]))
     return [l.split("\t") for l in r.stdout.splitlines()] if r.returncode == 0 else []
+
+def ago(epoch):
+    s = max(0, int(time.time()) - int(epoch or 0))
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if s >= n:
+            return f"{s // n}{unit} ago"
+    return "now" if s < 5 else f"{s}s ago"
 
 def ui(scr, start):
     curses.use_default_colors()
@@ -21,6 +31,7 @@ def ui(scr, start):
     grey = curses.color_pair(1) | (curses.A_DIM if curses.COLORS <= 8 else 0)
     rows = sessions()
     sel = next((i for i, r in enumerate(rows) if r[0] == start), 0)
+    scr.timeout(REFRESH_MS)
     new_name, edit, msg = "", None, ""  # edit = text buffer while renaming rows[sel]
     while True:
         new = len(rows)
@@ -29,7 +40,7 @@ def ui(scr, start):
         W = scr.getmaxyx()[1] - 1
         scr.addstr(0, 0, "tmux sessions  ↑↓ move · → enter · Enter rename · Esc quit"[:W], grey)
         cur = None
-        for i, (name, label, w, a) in enumerate(rows):
+        for i, (name, label, w, a, act) in enumerate(rows):
             hi = curses.A_REVERSE if i == sel else 0
             y = i + 2
             if i == sel and edit is not None:
@@ -38,7 +49,7 @@ def ui(scr, start):
                 cur = (y, 10 + len(edit))
                 scr.addstr(" " * max(0, W - scr.getyx()[1]), hi)
                 continue
-            info = f"  ({w} win{'s' if w != '1' else ''}{', attached' if a != '0' else ''})"
+            info = f"  ({w} win{'s' if w != '1' else ''}{', attached' if a != '0' else ''}) · {ago(act)}"
             scr.addstr(y, 0, ("  " + label)[:W], hi)
             scr.addstr(info[:max(0, W - scr.getyx()[1])], hi | grey)
             scr.addstr(" " * max(0, W - scr.getyx()[1]), hi)
@@ -58,7 +69,14 @@ def ui(scr, start):
         else:
             curses.curs_set(0)
 
-        k = scr.get_wch()
+        try:
+            k = scr.get_wch()
+        except curses.error:  # timeout: refresh, keep selection by name
+            picked = rows[sel][0] if sel < len(rows) else None
+            if edit is None:
+                rows = sessions()
+                sel = next((i for i, r in enumerate(rows) if r[0] == picked), len(rows) if picked is None else min(sel, len(rows)))
+            continue
         msg = ""
         typing = edit is not None or on
         if k == curses.KEY_RESIZE:

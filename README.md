@@ -13,6 +13,9 @@ On the `+ new:` row you just type the name; moving away keeps it (greyed). Sessi
 listed as `session:<Claude Code title>` when Claude Code runs in their active pane, matching
 the terminal tab title set by `tmux.conf` below. After you detach, the picker comes back.
 
+The list refreshes every second (about 3 ms per refresh), so it doubles as a monitor: each
+row shows window count, attached state and last activity (`now`, `5m ago`, ...).
+
 ## Install
 
 ```sh
