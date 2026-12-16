@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """t: tmux session picker.
   Up/Down move      → enter session (on "+ new": create and enter)
-  Enter rename inline (on "+ new": create)      ← / Esc quit
+  Enter rename inline (on "+ new": create)      Esc quit
 After you detach (or type `exit` inside tmux) the picker comes back."""
 import curses, os, subprocess
 
@@ -27,7 +27,7 @@ def ui(scr, start):
         sel = min(sel, new)
         scr.erase()
         W = scr.getmaxyx()[1] - 1
-        scr.addstr(0, 0, "tmux sessions  ↑↓ move · → enter · Enter rename · ← quit"[:W], grey)
+        scr.addstr(0, 0, "tmux sessions  ↑↓ move · → enter · Enter rename · Esc quit"[:W], grey)
         cur = None
         for i, (name, label, w, a) in enumerate(rows):
             hi = curses.A_REVERSE if i == sel else 0
@@ -83,7 +83,7 @@ def ui(scr, start):
             sel = max(0, sel - 1)
         elif k == curses.KEY_DOWN:
             sel = min(new, sel + 1)
-        elif k in ("\x1b", "\x03", curses.KEY_LEFT):
+        elif k in ("\x1b", "\x03"):
             return None
         elif k == curses.KEY_RIGHT:
             if not on:

@@ -15,6 +15,7 @@ $H send -t h Right; sleep 1
 [ "$(tmux ls -F '#S #{session_attached}' | grep gamma)" = "gamma 1" ] || { echo "FAIL: enter"; exit 1; }
 $H send -t h -l "tmux detach-client"; $H send -t h Enter
 screen | grep -q "tmux sessions" || { echo "FAIL: picker returns after detach"; exit 1; }
-$H send -t h Left
+$H send -t h Left; screen | grep -q "tmux sessions" || { echo "FAIL: ← must not quit"; exit 1; }
+$H send -t h Escape
 screen | grep -q "PICKER-EXITED" || { echo "FAIL: quit"; exit 1; }
 echo "all checks pass"

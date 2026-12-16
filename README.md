@@ -7,7 +7,7 @@
 | → | enter the session | create it and enter |
 | Enter | rename inline (Enter saves, Esc cancels) | create it, stay in picker |
 | ↑ / ↓ | move | move |
-| ← / Esc | quit | quit |
+| Esc | quit | quit |
 
 On the `+ new:` row you just type the name; moving away keeps it (greyed). Sessions are
 listed as `session:<Claude Code title>` when Claude Code runs in their active pane, matching
